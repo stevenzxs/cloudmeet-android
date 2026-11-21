@@ -4,6 +4,15 @@ export {};
 
 declare global {
 
+    // Some dependency declarations load lib.dom. Merge the existing native
+    // application properties into Window as well as declaring the RN window.
+    interface Window {
+        JITSI_MEET_LITE_SDK: IWindow['JITSI_MEET_LITE_SDK'];
+        JitsiMeetJS: IWindow['JitsiMeetJS'];
+        config: IWindow['config'];
+        interfaceConfig: IWindow['interfaceConfig'];
+    }
+
     type Mutable<T> = { -readonly [P in keyof T]: T[P] };
 
     interface URL {

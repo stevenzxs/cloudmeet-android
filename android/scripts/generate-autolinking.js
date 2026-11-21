@@ -15,7 +15,8 @@ const LIBRE_EXCLUDED_MODULES = [
 
 const root = path.resolve(__dirname, '../..');
 const out = path.join(root, 'node_modules/.jitsi/autolinking.json');
-const config = JSON.parse(execFileSync(process.execPath, [ path.join(root, 'node_modules/react-native/cli.js'), 'config' ], {
+const cliArgs = [ path.join(root, 'node_modules/react-native/cli.js'), 'config' ];
+const config = JSON.parse(execFileSync(process.execPath, cliArgs, {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024

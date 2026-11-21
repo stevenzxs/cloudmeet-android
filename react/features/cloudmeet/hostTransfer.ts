@@ -2,7 +2,13 @@ import { DOMImplementation } from '@xmldom/xmldom';
 
 const NS = 'urn:cloudmeet:host-control:1';
 
-/** Native transfer replaces grantOwner; the server is the authority boundary. */
+/**
+ * Native transfer replaces grantOwner; the server is the authority boundary.
+ *
+ * @param {Object} conference - Authenticated joined conference.
+ * @param {string} participantId - Target participant identifier.
+ * @returns {Promise<string>} Confirmed transfer operation identifier.
+ */
 export async function requestNativeHostTransfer(conference: any, participantId: string): Promise<string> {
     const room = conference?.room;
     const wrapper = conference?.getConnection?.()?.xmpp?.connection;
@@ -42,23 +48,28 @@ export async function requestNativeHostTransfer(conference: any, participantId: 
 }
 
 export interface IHostReceipt {
+    expiresAt: number;
     hostKey: string;
     operationId: string;
-    expiresAt: number;
 }
 
 interface IOptions {
+    complete: (receipt: IHostReceipt) => Promise<void>;
     conference: any;
+    onError: () => void;
+    pending?: () => Promise<IHostReceipt | undefined>;
+    persist: (receipt: IHostReceipt) => Promise<void>;
+    proof?: (key: string, message: string) => Promise<string>;
+    revoked: (operation: string) => Promise<void>;
     room: string;
-    persist(receipt: IHostReceipt): Promise<void>;
-    complete(receipt: IHostReceipt): Promise<void>;
-    revoked(operation: string): Promise<void>;
-    pending?(): Promise<IHostReceipt | undefined>;
-    proof?(key: string, message: string): Promise<string>;
-    onError(): void;
 }
 
-/** Bind private receipts to the real authenticated conference, never peer data. */
+/**
+ * Bind private receipts to the real authenticated conference, never peer data.
+ *
+ * @param {Object} options - Conference and durable receipt callbacks.
+ * @returns {Function} Stop receiving receipts and cancel the retry timer.
+ */
 export function attachNativeHostTransfer(options: IOptions): () => void {
     const { conference, room } = options;
     const wrapper = conference.getConnection?.()?.xmpp?.connection;
@@ -187,11 +198,26 @@ export function attachNativeHostTransfer(options: IOptions): () => void {
                 // legitimately receive conflict; this is not a storage failure.
                 await request('claim', {}).catch(() => undefined);
             }
-        } catch { if (current()) options.onError(); }
-        finally { if (current()) timer = setTimeout(() => { queue = queue.then(retry); }, 5000); }
+        } catch {
+            if (current()) options.onError();
+        } finally {
+            if (current()) {
+                timer = setTimeout(() => {
+                    queue = queue.then(retry);
+                }, 5000);
+            }
+        }
     };
 
-    if (options.pending) timer = setTimeout(() => { queue = queue.then(retry); }, 5000);
+    if (options.pending) {
+        timer = setTimeout(() => {
+            queue = queue.then(retry);
+        }, 5000);
+    }
 
-    return () => { stopped = true; if (timer) clearTimeout(timer); connection.deleteHandler(handler); };
+    return () => {
+        stopped = true;
+        if (timer) clearTimeout(timer);
+        connection.deleteHandler(handler);
+    };
 }

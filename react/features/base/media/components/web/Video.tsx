@@ -122,6 +122,11 @@ interface IProps {
     muted?: boolean;
 
     /**
+     * Used on native only.
+     */
+    objectFit?: 'contain' | 'cover';
+
+    /**
      * Used on native.
      */
     onPlaying?: Function;
@@ -146,11 +151,6 @@ interface IProps {
      * Used on native.
      */
     stream?: any;
-
-    /**
-     * Used on native only.
-     */
-    objectFit?: 'contain' | 'cover';
 
     /**
      * A styles that will be applied on the video element.

@@ -7,3 +7,13 @@ declare module '*.svg' {
 
     export default component;
 }
+
+// Webpack's raw SVG query exports text, not a native SVG component.
+declare module '*.svg?raw' {
+    const source: string;
+
+    export default source;
+}
+
+// Web stylesheets are consumed for their side effects by the CSS loader.
+declare module '*.css';

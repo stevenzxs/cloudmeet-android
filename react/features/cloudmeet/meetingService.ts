@@ -136,6 +136,9 @@ export async function createMeeting(
  * @param {string} room - Meeting ID.
  * @param {string} password - Business password.
  * @param {Function} post - API transport.
+ * @param {Function} readHostKey - Read the locally held host credential.
+ * @param {Function} discardHostKey - Retire a credential rejected by the server.
+ * @param {Function} activateHostKey - Activate a receipt after token verification.
  * @returns {Promise<string>} Native meeting URL.
  */
 export async function joinMeeting(

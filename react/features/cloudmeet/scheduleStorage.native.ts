@@ -1,14 +1,15 @@
 import 'react-native-get-random-values';
 import { NativeModules } from 'react-native';
 
+import { IHostReceipt } from './hostTransfer';
 import { CLOUDMEET_ORIGIN, IMeetingDraft, newMeetingDraft, postMeetingApi } from './meetingService';
 import { IScheduledMeeting, saveSchedule } from './scheduleService';
-import { IHostReceipt } from './hostTransfer';
 
 interface IPlanner {
-    creatorId: string; meetings: IScheduledMeeting[];
-    quickMeetings?: IMeetingDraft[];
+    creatorId: string;
     hostReceipts?: Record<string, IHostReceipt & { active: boolean; }>;
+    meetings: IScheduledMeeting[];
+    quickMeetings?: IMeetingDraft[];
 }
 
 /**
@@ -43,7 +44,13 @@ export async function readMeetingHostKey(room: string): Promise<string | undefin
         || planner.meetings.find(item => item.roomName === room)?.hostKey;
 }
 
-/** Persist and read back encrypted credentials before sending a receipt ack. */
+/**
+ * Persist and read back encrypted credentials before sending a receipt ack.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @param {Object} receipt - Verified incoming receipt.
+ * @returns {Promise<void>} Confirmed durable write.
+ */
 export function persistHostReceipt(room: string, receipt: IHostReceipt): Promise<void> {
     const scope = `${CLOUDMEET_ORIGIN}/${room}`;
 
@@ -66,7 +73,13 @@ export function persistHostReceipt(room: string, receipt: IHostReceipt): Promise
     });
 }
 
-/** API token issuance is the durable completion fence, not a local role event. */
+/**
+ * API token issuance is the durable completion fence, not a local role event.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @param {Object} receipt - Pending receipt to confirm.
+ * @returns {Promise<void>} Activated receipt after token verification.
+ */
 export async function completeHostReceipt(room: string, receipt: IHostReceipt): Promise<void> {
     const scope = `${CLOUDMEET_ORIGIN}/${room}`;
     const result = await postMeetingApi(`/open/desktop/meetings/${room}/host-token`, {
@@ -86,7 +99,13 @@ export async function completeHostReceipt(room: string, receipt: IHostReceipt): 
     });
 }
 
-/** Exact-operation revocation cannot erase a replacement receipt. */
+/**
+ * Exact-operation revocation cannot erase a replacement receipt.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @param {string} operation - Revoked transfer operation.
+ * @returns {Promise<void>} Durable tombstone if the operation matches.
+ */
 export function revokeHostReceipt(room: string, operation: string): Promise<void> {
     const scope = `${CLOUDMEET_ORIGIN}/${room}`;
 
@@ -108,9 +127,14 @@ export async function readPendingHostReceipt(room: string): Promise<IHostReceipt
     return saved && !saved.active && saved.hostKey ? saved : undefined;
 }
 
-/** Join may present a pending key only to the online token fence, never to writes. */
+/**
+ * Join may present a pending key only to the online token fence, never to writes.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @returns {Promise<Object|undefined>} Active or unexpired pending receipt.
+ */
 export async function readJoinableHostReceipt(room: string):
-        Promise<(IHostReceipt & { active: boolean; }) | undefined> {
+Promise<(IHostReceipt & { active: boolean; }) | undefined> {
     const saved = (await readPlanner()).hostReceipts?.[`${CLOUDMEET_ORIGIN}/${room}`];
 
     if (!saved?.hostKey || (!saved.active && saved.expiresAt <= Date.now())) return undefined;
@@ -118,7 +142,13 @@ export async function readJoinableHostReceipt(room: string):
     return saved;
 }
 
-/** Caller activates only after the same key has just received a fresh host token. */
+/**
+ * Caller activates only after the same key has just received a fresh host token.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @param {Object} receipt - Receipt whose token was verified.
+ * @returns {Promise<void>} Durable activation.
+ */
 export function activateHostReceipt(room: string, receipt: IHostReceipt): Promise<void> {
     const scope = `${CLOUDMEET_ORIGIN}/${room}`;
 
@@ -134,7 +164,12 @@ export function activateHostReceipt(room: string, receipt: IHostReceipt): Promis
     });
 }
 
-/** Tombstone the current active receipt after a verified outgoing transfer. */
+/**
+ * Tombstone the current active receipt after a verified outgoing transfer.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @returns {Promise<void>} Durable tombstone.
+ */
 export function discardActiveMeetingHostKey(room: string): Promise<void> {
     const scope = `${CLOUDMEET_ORIGIN}/${room}`;
 
@@ -149,7 +184,13 @@ export function discardActiveMeetingHostKey(room: string): Promise<void> {
     });
 }
 
-/** Tombstone only a key the server explicitly rejected as superseded. */
+/**
+ * Tombstone only a key the server explicitly rejected as superseded.
+ *
+ * @param {string} room - Exact official meeting ID.
+ * @param {string} hostKey - Exact credential rejected by the server.
+ * @returns {Promise<void>} Durable tombstone if the key matches.
+ */
 export function discardMeetingHostKey(room: string, hostKey: string): Promise<void> {
     const scope = `${CLOUDMEET_ORIGIN}/${room}`;
 

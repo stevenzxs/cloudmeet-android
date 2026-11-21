@@ -1,14 +1,13 @@
 import React from 'react';
-import { connect } from 'react-redux';
 import { Alert } from 'react-native';
+import { connect } from 'react-redux';
 
+import { getCurrentConferenceUrl } from '../../../base/connection/functions';
+import ConfirmDialog from '../../../base/dialog/components/native/ConfirmDialog';
+import { translate } from '../../../base/i18n/functions';
 import { requestNativeHostTransfer } from '../../../cloudmeet/hostTransfer';
 import { CLOUDMEET_ORIGIN } from '../../../cloudmeet/meetingService';
 import { discardActiveMeetingHostKey } from '../../../cloudmeet/scheduleStorage.native';
-import { getCurrentConferenceUrl } from '../../../base/connection/functions';
-
-import ConfirmDialog from '../../../base/dialog/components/native/ConfirmDialog';
-import { translate } from '../../../base/i18n/functions';
 import AbstractGrantModeratorDialog, { abstractMapStateToProps }
     from '../AbstractGrantModeratorDialog';
 
@@ -40,6 +39,7 @@ class GrantModeratorDialog extends AbstractGrantModeratorDialog {
 
         return true;
     }
+
     /**
      * Implements React's {@link Component#render()}.
      *

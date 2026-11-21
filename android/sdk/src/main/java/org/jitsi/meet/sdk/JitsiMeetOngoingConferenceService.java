@@ -103,7 +103,11 @@ public class JitsiMeetOngoingConferenceService extends Service implements Ongoin
 
         PermissionListener listener = new PermissionListener() {
             @Override
-            public boolean onRequestPermissionsResult(int i, String[] strings, int[] results) {
+            public boolean onRequestPermissionsResult(int requestCode, String[] strings, int[] results) {
+                if (requestCode != PERMISSIONS_REQUEST_CODE) {
+                    return false;
+                }
+
                 int counter = 0;
 
                 if (results.length > 0) {

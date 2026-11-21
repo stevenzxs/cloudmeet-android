@@ -1,10 +1,9 @@
 import { NativeModules } from 'react-native';
 
 import { appNavigate } from '../../app/actions.native';
-import { startMeetingPresence } from '../../cloudmeet/meetingPresence';
-import { postMeetingApi } from '../../cloudmeet/meetingService';
-import { CLOUDMEET_ORIGIN } from '../../cloudmeet/meetingService';
 import { attachNativeHostTransfer } from '../../cloudmeet/hostTransfer';
+import { startMeetingPresence } from '../../cloudmeet/meetingPresence';
+import { CLOUDMEET_ORIGIN, postMeetingApi } from '../../cloudmeet/meetingService';
 import { completeHostReceipt, persistHostReceipt, readPendingHostReceipt, revokeHostReceipt } from '../../cloudmeet/scheduleStorage.native';
 import { notifyConferenceFailed } from '../../conference/actions.native';
 import { getCurrentConferenceUrl } from '../connection/functions';
