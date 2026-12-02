@@ -26,6 +26,13 @@ test('Android workflow accepts explicit version inputs and publishes only valida
     assert.match(workflow, /JITSI_MAVEN_REPO/);
     assert.match(workflow, /softprops\/action-gh-release/);
     assert.doesNotMatch(workflow, /ssh-action|scp|deploy-android|download-android-release/);
+
+    const sdkSetup = workflow.indexOf('uses: android-actions/setup-android@v3');
+    const sdkManagerInstall = workflow.indexOf('run: sdkmanager');
+
+    assert.notEqual(sdkSetup, -1, 'Android SDK setup action must be present');
+    assert.notEqual(sdkManagerInstall, -1, 'sdkmanager installation step must be present');
+    assert.ok(sdkSetup < sdkManagerInstall, 'Android SDK must be set up before invoking sdkmanager');
 });
 
 test('Gradle release signing can be required by CI without debug-signing fallback', () => {
