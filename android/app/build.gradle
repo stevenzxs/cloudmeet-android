@@ -7,6 +7,19 @@ if (googleServicesEnabled) {
     apply plugin: 'com.google.firebase.crashlytics'
 }
 
+def cloudmeetRequireReleaseSigning = (findProperty('cloudmeetRequireReleaseSigning') ?: 'false').toBoolean()
+def cloudmeetEnv = System.getenv()
+def cloudmeetCiKeystore = cloudmeetEnv['ANDROID_RELEASE_KEYSTORE_PATH']
+def cloudmeetCiKeystoreExists = cloudmeetCiKeystore && file(cloudmeetCiKeystore).exists()
+def cloudmeetCiSigningComplete = cloudmeetCiKeystoreExists
+    && cloudmeetEnv['ANDROID_RELEASE_STORE_PASSWORD']
+    && cloudmeetEnv['ANDROID_RELEASE_KEY_ALIAS']
+    && cloudmeetEnv['ANDROID_RELEASE_KEY_PASSWORD']
+
+if (cloudmeetRequireReleaseSigning && !cloudmeetCiSigningComplete) {
+    throw new GradleException('CI release signing is required but signing environment variables are incomplete.')
+}
+
 // Use the number of seconds/10 since Jan 1 2019 as the versionCode.
 // This lets us upload a new build at most every 10 seconds for the
 // next ~680 years.
@@ -22,7 +35,9 @@ android {
     defaultConfig {
         applicationId 'org.jitsi.meet'
         versionCode vcode
-        versionName project.appVersion
+        versionName project.hasProperty('cloudmeetVersionName')
+            ? project.property('cloudmeetVersionName').toString()
+            : project.appVersion
 
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
@@ -48,8 +63,14 @@ android {
             keyPassword 'android'
         }
         release {
+            if (cloudmeetCiSigningComplete) {
+                storeFile file(cloudmeetCiKeystore)
+                storePassword cloudmeetEnv['ANDROID_RELEASE_STORE_PASSWORD']
+                keyAlias cloudmeetEnv['ANDROID_RELEASE_KEY_ALIAS']
+                keyPassword cloudmeetEnv['ANDROID_RELEASE_KEY_PASSWORD']
+            }
             def releaseProps = rootProject.file('keystores/release.keystore.properties')
-            if (releaseProps.exists()) {
+            if (!cloudmeetRequireReleaseSigning && !cloudmeetCiSigningComplete && releaseProps.exists()) {
                 def p = new Properties()
                 p.load(new FileInputStream(releaseProps))
                 storeFile rootProject.file("keystores/${p.getProperty('storeFile')}")
@@ -67,11 +88,13 @@ android {
             applicationIdSuffix ".debug"
         }
         release {
-            // Use the official release keystore when present; fall back to debug signing
-            // so check environments without the keystore can still compile.
             if (signingConfigs.release.storeFile != null) {
                 signingConfig signingConfigs.release
             } else {
+                if (cloudmeetRequireReleaseSigning) {
+                    throw new GradleException('CI release signing is required; refusing debug signing fallback.')
+                }
+                // Local check builds without a release keystore may still compile with debug signing.
                 signingConfig signingConfigs.debug
             }
             minifyEnabled true

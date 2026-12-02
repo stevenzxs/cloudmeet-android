@@ -1,0 +1,120 @@
+name: Build and release Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: Android versionName and GitHub release tag suffix (for example 1.2.3)
+        required: true
+        type: string
+      version_code:
+        description: Unique positive Android versionCode allocated by deploy/version-ledger-cli.cjs
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ inputs.version_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: Build signed Android release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate inputs and decode signing keystore
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          MVN_REPO: ${{ secrets.JITSI_MAVEN_REPO }}
+          MVN_USER: ${{ secrets.JITSI_MAVEN_USER }}
+          MVN_PASSWORD: ${{ secrets.JITSI_MAVEN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid version_name"; exit 1; }
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "version_code must be a positive integer"; exit 1; }
+          for name in ANDROID_RELEASE_KEYSTORE_BASE64 ANDROID_RELEASE_STORE_PASSWORD ANDROID_RELEASE_KEY_ALIAS ANDROID_RELEASE_KEY_PASSWORD MVN_REPO MVN_USER MVN_PASSWORD; do
+            [[ -n "${!name}" ]] || { echo "Missing required secret: $name"; exit 1; }
+            echo "::add-mask::${!name}"
+          done
+          echo "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-release.keystore"
+          test -s "$RUNNER_TEMP/android-release.keystore" || { echo "Decoded release keystore is empty"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/android-release.keystore" -storepass "$ANDROID_RELEASE_STORE_PASSWORD" -alias "$ANDROID_RELEASE_KEY_ALIAS" >/dev/null
+          echo "ANDROID_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/android-release.keystore" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android native build tools
+        run: sdkmanager "ndk;27.1.12297006" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies and generate Android autolinking
+        run: |
+          npm ci
+          npm run android-autolinking
+
+      - name: Build release APK
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          ANDROID_RELEASE_KEYSTORE_PATH: ${{ env.ANDROID_RELEASE_KEYSTORE_PATH }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew :app:assembleRelease \
+            -PcloudmeetVersionName="$VERSION_NAME" \
+            -PcloudmeetVersionCode="$VERSION_CODE" \
+            -PcloudmeetRequireReleaseSigning=true
+
+      - name: Prepare release assets
+        run: |
+          set -euo pipefail
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          mkdir -p release-assets
+          cp "$apk" release-assets/cloudmeet-android.apk
+          (cd release-assets && sha256sum cloudmeet-android.apk > SHA256SUMS)
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ inputs.version_name }}
+          name: CloudMeet Android v${{ inputs.version_name }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/cloudmeet-android.apk
+            release-assets/SHA256SUMS
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/android-release.keystore"
