@@ -1,4 +1,4 @@
-import { NavigationContainerRef, StackActions } from '@react-navigation/native';
+import { CommonActions, NavigationContainerRef, StackActions } from '@react-navigation/native';
 import React from 'react';
 
 import { IStore } from '../../app/types';
@@ -32,6 +32,16 @@ export function navigateRoot(name: string, params?: Object) {
  */
 export function replaceRoot(name: string, params?: Object) {
     return rootNavigationRef.current?.dispatch(StackActions.replace(name, params));
+}
+
+/**
+ * Resets the root stack to a single destination.
+ *
+ * @param {string} name - Destination route name.
+ * @returns {void}
+ */
+export function resetRoot(name: string) {
+    return rootNavigationRef.current?.dispatch(CommonActions.reset({ index: 0, routes: [ { name } ] }));
 }
 
 /**

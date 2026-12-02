@@ -16,6 +16,11 @@ ReducerRegistry.register('features/app', (state: Object = {}, action) => {
             ...state,
             ready: action.ready
         };
+    case 'CLOUDMEET_PENDING_URL_SET':
+        return {
+            ...state,
+            pendingCloudMeetUrl: action.url
+        };
     default:
         return state;
     }

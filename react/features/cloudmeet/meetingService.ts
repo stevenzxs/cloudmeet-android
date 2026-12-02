@@ -2,6 +2,16 @@ import deployment from './deployment.json';
 
 export const CLOUDMEET_ORIGIN = deployment.origin;
 
+export function isCloudMeetConfiguredServer(value: URL | string) {
+    try {
+        const url = value instanceof URL ? value : new URL(value);
+
+        return url.hostname === new URL(CLOUDMEET_ORIGIN).hostname;
+    } catch {
+        return false;
+    }
+}
+
 export interface IMeetingDraft {
     creatorRecoveryKey: string;
     hostKey: string;

@@ -1,16 +1,22 @@
 import { NavigationIndependentTree } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Animated } from 'react-native';
 import { connect } from 'react-redux';
 
+import { appNavigate } from '../../../app/actions.native';
 import { IReduxState, IStore } from '../../../app/types';
 import { getConferenceState } from '../../../base/conference/functions';
+import { updateSettings } from '../../../base/settings/actions';
+import { getServerURL } from '../../../base/settings/functions.native';
 import { NavigationContainer, useNativeScreenOptions } from '../../../base/ui/components/native/ThemedNavigation';
 import CloudMeetAccountScreen from '../../../cloudmeet/CloudMeetAccountScreen.native';
 import JoinMeetingPage from '../../../cloudmeet/JoinMeetingPage.native';
 import QuickMeetingPage from '../../../cloudmeet/QuickMeetingPage.native';
 import ScheduleMeetingPage from '../../../cloudmeet/ScheduleMeetingPage.native';
+import { getAuthGateState, getInitialRoute } from '../../../cloudmeet/authNavigation';
+import { isCloudMeetConfiguredServer } from '../../../cloudmeet/meetingService';
+import { ICloudMeetProfile, restoreSession } from '../../../cloudmeet/mobileAuth';
 import DialInSummary from '../../../invite/components/dial-in-summary/native/DialInSummary';
 import Prejoin from '../../../prejoin/components/native/Prejoin';
 import UnsafeRoomWarning from '../../../prejoin/components/native/UnsafeRoomWarning';
@@ -33,6 +39,8 @@ const RootStack = createStackNavigator();
 
 interface IProps {
 
+    cloudMeetEnabled: boolean;
+
     /**
      * Redux dispatch function.
      */
@@ -47,10 +55,16 @@ interface IProps {
     * Is welcome page available?
     */
     isWelcomePageAvailable: boolean;
+
+    pendingCloudMeetUrl?: string;
+
 }
 
 
-const RootNavigationContainer = ({ dispatch, hasRoomOnLaunch, isWelcomePageAvailable }: IProps) => {
+const RootNavigationContainer = ({ dispatch, hasRoomOnLaunch, isWelcomePageAvailable, cloudMeetEnabled, pendingCloudMeetUrl }: IProps) => {
+    const [ authLoading, setAuthLoading ] = useState(cloudMeetEnabled);
+    const [ authenticated, setAuthenticated ] = useState(false);
+    const [ authError, setAuthError ] = useState('');
     const conferenceNavigationContainerScreenOptions = useNativeScreenOptions(static_conferenceNavigationContainerScreenOptions);
     const connectingScreenOptions = useNativeScreenOptions(static_connectingScreenOptions);
     const dialInSummaryScreenOptions = useNativeScreenOptions(static_dialInSummaryScreenOptions);
@@ -77,11 +91,60 @@ const RootNavigationContainer = ({ dispatch, hasRoomOnLaunch, isWelcomePageAvail
         })
     });
     // Background SDK launch goes straight to conference; normal launch shows the connecting spinner.
-    const initialRouteName = isWelcomePageAvailable
-        ? screen.welcome.main
-        : hasRoomOnLaunch
-            ? screen.conference.root
-            : screen.connecting;
+    const initialRouteName = getInitialRoute({
+        authenticated: cloudMeetEnabled ? authenticated : true,
+        cloudMeetEnabled,
+        hasRoomOnLaunch,
+        isWelcomePageAvailable
+    });
+    const onAuthenticated = useCallback((profile: ICloudMeetProfile) => {
+        _syncProfile(profile, dispatch);
+        setAuthenticated(true);
+        setAuthError('');
+        if (pendingCloudMeetUrl) {
+            dispatch({ type: 'CLOUDMEET_PENDING_URL_SET', url: undefined });
+            void dispatch(appNavigate(pendingCloudMeetUrl));
+        }
+    }, [ dispatch, pendingCloudMeetUrl ]);
+    const onRetry = useCallback(() => {
+        setAuthLoading(true);
+        setAuthError('');
+        void restoreSession().then(profile => {
+            _syncProfile(profile, dispatch);
+            setAuthenticated(Boolean(profile));
+            setAuthLoading(false);
+        }).catch(error => {
+            setAuthError(error instanceof Error ? error.message : '暂时无法验证登录状态，请检查网络后重试');
+            setAuthLoading(false);
+        });
+    }, [ dispatch ]);
+
+    useEffect(() => {
+        if (!cloudMeetEnabled) {
+            setAuthLoading(false);
+
+            return;
+        }
+
+        let active = true;
+
+        void restoreSession().then(profile => {
+            if (active) {
+                _syncProfile(profile, dispatch);
+                setAuthenticated(Boolean(profile));
+                setAuthLoading(false);
+            }
+        }).catch(error => {
+            if (active) {
+                setAuthError(error instanceof Error ? error.message : '暂时无法验证登录状态，请检查网络后重试');
+                setAuthLoading(false);
+            }
+        });
+
+        return () => {
+            active = false;
+        };
+    }, [ cloudMeetEnabled, dispatch ]);
     const onReady = useCallback(() => {
         dispatch({
             type: _ROOT_NAVIGATION_READY,
@@ -96,11 +159,28 @@ const RootNavigationContainer = ({ dispatch, hasRoomOnLaunch, isWelcomePageAvail
                 ref = { rootNavigationRef }
                 theme = { navigationContainerTheme }>
                 <RootStack.Navigator
-                    initialRouteName = { initialRouteName }>
+                    initialRouteName = { initialRouteName }
+                    key = { getAuthGateState({
+                        authenticated,
+                        cloudMeetEnabled,
+                        loading: authLoading
+                    }) }>
                     <RootStack.Screen // @ts-ignore
                         component = { WelcomePage }
                         name = { screen.welcome.main }
                         options = { welcomeScreenOptions } />
+                    <RootStack.Screen
+                        name = { screen.cloudMeetLogin }
+                        options = {{ headerShown: false }}>
+                        {props => (
+                            <CloudMeetAccountScreen
+                                authError = { authError }
+                                authLoading = { authLoading }
+                                onAuthenticated = { onAuthenticated }
+                                onRetry = { onRetry }
+                                { ...props } />
+                        )}
+                    </RootStack.Screen>
                     <RootStack.Screen // @ts-ignore
                         component = { DialInSummary }
                         name = { screen.dialInSummary }
@@ -120,10 +200,6 @@ const RootNavigationContainer = ({ dispatch, hasRoomOnLaunch, isWelcomePageAvail
                     <RootStack.Screen
                         component = { ScheduleMeetingPage }
                         name = { screen.scheduleMeeting }
-                        options = { quickMeetingScreenOptions } />
-                    <RootStack.Screen
-                        component = { CloudMeetAccountScreen }
-                        name = { screen.cloudMeetAccount }
                         options = { quickMeetingScreenOptions } />
                     <RootStack.Screen
                         component = { Prejoin }
@@ -158,8 +234,18 @@ function mapStateToProps(state: IReduxState) {
 
     return {
         hasRoomOnLaunch: Boolean(room),
-        isWelcomePageAvailable: isWelcomePageEnabled(state)
+        isWelcomePageAvailable: isWelcomePageEnabled(state),
+        cloudMeetEnabled: isCloudMeetConfiguredServer(getServerURL(state)),
+        pendingCloudMeetUrl: state['features/app'].pendingCloudMeetUrl
     };
+}
+
+function _syncProfile(profile: ICloudMeetProfile | undefined, dispatch: IStore['dispatch']) {
+    const displayName = profile?.chineseName?.trim();
+
+    if (displayName) {
+        dispatch(updateSettings({ displayName }));
+    }
 }
 
 export default connect(mapStateToProps)(RootNavigationContainer);

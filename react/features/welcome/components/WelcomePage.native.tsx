@@ -84,10 +84,9 @@ class WelcomePage extends AbstractWelcomePage<IProps> {
     /**
      * Show the create form.
      *
-     * @returns {void} Navigates to CloudMeet account login and session status.
+     * @returns {void}
      */
     _onOpenCreate = () => this.props.navigation.navigate(screen.quickMeeting);
-    _onOpenAccount = () => this.props.navigation.navigate(screen.cloudMeetAccount);
 
     /**
      * Open the existing meeting form.
@@ -439,7 +438,6 @@ class WelcomePage extends AbstractWelcomePage<IProps> {
         return (
             <>
                 { this.props.cloudMeetEnabled && !this.state.isSettingsScreenFocused && <MeetingShortcuts
-                    onAccount = { this._onOpenAccount }
                     onCreate = { this._onOpenCreate }
                     onJoin = { this._onOpenJoin }
                     onSchedule = { this._onOpenSchedule } /> }

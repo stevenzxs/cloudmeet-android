@@ -95,6 +95,7 @@ export interface IStore {
 
 export interface IReduxState {
     'features/analytics': IAnalyticsState;
+    'features/app': { pendingCloudMeetUrl?: string; ready?: boolean; };
     'features/audio-translation': IAudioTranslationState;
     'features/authentication': IAuthenticationState;
     'features/av-moderation': IAVModerationState;

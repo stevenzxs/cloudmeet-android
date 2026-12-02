@@ -21,6 +21,8 @@ import {
     parseURIString,
     toURLString
 } from '../base/util/uri';
+import { isCloudMeetConfiguredServer } from '../cloudmeet/meetingService';
+import { hasMobileSession } from '../cloudmeet/mobileAuth';
 import { isPrejoinPageEnabled } from '../mobile/navigation/functions';
 import {
     goBackToRoot,
@@ -78,6 +80,14 @@ export function appNavigate(uri?: string, options: IReloadNowOptions = {}) {
         const { contextRoot, host, hostname, pathname, room } = location;
         const locationURL = new URL(location.toString());
         const { conference } = getConferenceState(getState());
+
+        if (isCloudMeetConfiguredServer(locationURL) && room && !await hasMobileSession()) {
+            dispatch({ type: 'CLOUDMEET_PENDING_URL_SET', url: locationURL.toString() });
+            dispatch(setLocationURL(locationURL));
+            navigateRoot(screen.cloudMeetLogin);
+
+            return;
+        }
 
         if (room) {
             if (conference) {

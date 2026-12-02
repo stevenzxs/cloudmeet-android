@@ -75,6 +75,10 @@ async function readStoredSession(): Promise<IStoredSession | undefined> {
     }
 }
 
+export async function hasMobileSession(): Promise<boolean> {
+    return Boolean(await readStoredSession());
+}
+
 async function storeSession(session: IStoredSession): Promise<void> {
     const stored = await Keychain.setGenericPassword('cloudmeet-session', JSON.stringify(session), {
         accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -150,4 +154,8 @@ export async function logout(): Promise<void> {
     if (response.ok || response.status === 401) {
         await Keychain.resetGenericPassword({ service: SERVICE });
     }
+}
+
+export async function clearSession(): Promise<void> {
+    await Keychain.resetGenericPassword({ service: SERVICE });
 }
