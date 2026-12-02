@@ -1,5 +1,6 @@
 export const screen = {
     quickMeeting: 'Quick Meeting',
+    cloudMeetAccount: 'CloudMeet Account',
     joinMeeting: 'Join Meeting',
     scheduleMeeting: 'Schedule Meeting',
     conference: {

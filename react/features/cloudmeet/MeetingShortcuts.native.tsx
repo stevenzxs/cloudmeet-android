@@ -19,7 +19,8 @@ const styles = StyleSheet.create({
  * @param {Object} props - Existing navigation callbacks.
  * @returns {ReactElement} Three shortcuts in one left-aligned row.
  */
-export default function MeetingShortcuts({ onCreate, onJoin, onSchedule }: {
+export default function MeetingShortcuts({ onCreate, onJoin, onSchedule, onAccount }: {
+    onAccount: () => void;
     onCreate: () => void;
     onJoin: () => void;
     onSchedule: () => void;
@@ -28,7 +29,8 @@ export default function MeetingShortcuts({ onCreate, onJoin, onSchedule }: {
     const shortcuts = [
         { label: 'cloudmeet.create', onPress: onCreate, path: 'M13.3 2 5 13h6.2L9.9 22 19 10.2h-6.4z' },
         { label: 'cloudmeet.join', onPress: onJoin, path: 'M12 5v14M5 12h14' },
-        { label: 'cloudmeet.schedule', onPress: onSchedule, path: 'M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 13h2M14 13h2M8 17h2' }
+        { label: 'cloudmeet.schedule', onPress: onSchedule, path: 'M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 13h2M14 13h2M8 17h2' },
+        { label: 'cloudmeet.account', onPress: onAccount, path: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z' }
     ];
 
     return (

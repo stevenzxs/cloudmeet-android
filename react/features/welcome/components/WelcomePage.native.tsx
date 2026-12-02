@@ -50,6 +50,7 @@ interface IProps extends AbstractProps {
  * The native container rendering the welcome page.
  *
  * @augments AbstractWelcomePage
+ * @returns {ReactElement} The native welcome page.
  */
 class WelcomePage extends AbstractWelcomePage<IProps> {
     /**
@@ -83,9 +84,10 @@ class WelcomePage extends AbstractWelcomePage<IProps> {
     /**
      * Show the create form.
      *
-     * @returns {void}
+     * @returns {void} Navigates to CloudMeet account login and session status.
      */
     _onOpenCreate = () => this.props.navigation.navigate(screen.quickMeeting);
+    _onOpenAccount = () => this.props.navigation.navigate(screen.cloudMeetAccount);
 
     /**
      * Open the existing meeting form.
@@ -437,6 +439,7 @@ class WelcomePage extends AbstractWelcomePage<IProps> {
         return (
             <>
                 { this.props.cloudMeetEnabled && !this.state.isSettingsScreenFocused && <MeetingShortcuts
+                    onAccount = { this._onOpenAccount }
                     onCreate = { this._onOpenCreate }
                     onJoin = { this._onOpenJoin }
                     onSchedule = { this._onOpenSchedule } /> }

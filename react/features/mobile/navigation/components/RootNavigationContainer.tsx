@@ -7,6 +7,7 @@ import { connect } from 'react-redux';
 import { IReduxState, IStore } from '../../../app/types';
 import { getConferenceState } from '../../../base/conference/functions';
 import { NavigationContainer, useNativeScreenOptions } from '../../../base/ui/components/native/ThemedNavigation';
+import CloudMeetAccountScreen from '../../../cloudmeet/CloudMeetAccountScreen.native';
 import JoinMeetingPage from '../../../cloudmeet/JoinMeetingPage.native';
 import QuickMeetingPage from '../../../cloudmeet/QuickMeetingPage.native';
 import ScheduleMeetingPage from '../../../cloudmeet/ScheduleMeetingPage.native';
@@ -119,6 +120,10 @@ const RootNavigationContainer = ({ dispatch, hasRoomOnLaunch, isWelcomePageAvail
                     <RootStack.Screen
                         component = { ScheduleMeetingPage }
                         name = { screen.scheduleMeeting }
+                        options = { quickMeetingScreenOptions } />
+                    <RootStack.Screen
+                        component = { CloudMeetAccountScreen }
+                        name = { screen.cloudMeetAccount }
                         options = { quickMeetingScreenOptions } />
                     <RootStack.Screen
                         component = { Prejoin }

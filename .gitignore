@@ -63,6 +63,7 @@ buck-out/
 \.buckd/
 *.keystore
 keystores/release.keystore.properties
+development.env
 
 # fastlane
 #
