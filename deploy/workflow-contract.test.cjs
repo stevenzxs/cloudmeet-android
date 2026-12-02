@@ -33,6 +33,8 @@ test('Android workflow accepts explicit version inputs and publishes only valida
     assert.notEqual(sdkSetup, -1, 'Android SDK setup action must be present');
     assert.notEqual(sdkManagerInstall, -1, 'sdkmanager installation step must be present');
     assert.ok(sdkSetup < sdkManagerInstall, 'Android SDK must be set up before invoking sdkmanager');
+    assert.match(workflow, /uses: android-actions\/setup-android@v3\n        with:\n          packages: platform-tools/);
+    assert.doesNotMatch(workflow, /packages:\s*tools(?:\s|$)/);
 });
 
 test('Gradle release signing can be required by CI without debug-signing fallback', () => {
