@@ -9,12 +9,13 @@ Follow these steps in order. This skill may initiate and monitor an APK build an
 
 ## 1. Check release configuration
 
-1. Read `deploy/android-versions.json` if present; do not edit the ledger from this skill.
-2. Ask the user for `version_name` and `version_code` if they were not supplied. Explain that the version code must first be allocated and recorded using `node deploy/version-ledger-cli.cjs --version-name X.Y.Z --version-code N` and committed before dispatch.
-3. Validate version name as numeric `major.minor.patch` (optional prerelease/build suffix accepted by the workflow), and version code as a positive integer. If invalid, report the issue and stop.
-4. Check that this exact version name/code pair already exists in the committed version ledger. If the ledger is absent or the pair is not recorded, tell the user to allocate and commit it, then stop.
-5. Confirm with the user that the required GitHub Actions repository secrets have been configured, unless the current workflow run history already provides evidence of configuration. GitHub Actions tools do not reveal whether each secret is set. Do not request or print secret values. Required names are documented in `deploy/README.md`.
-6. If configuration has not been confirmed and no prior successful run is evidence, tell the user the required secret *names* and ask them to confirm setup before dispatch. Never dispatch a workflow that will fall back to debug signing.
+1. Read `react/features/cloudmeet/deployment.json` and inspect its `origin` before asking for release inputs. Confirm it is a valid HTTPS origin (scheme `https`, with a hostname and no unexpected path/query/fragment). Report the configured host to the user so they can catch a wrong deployment target. If the file is absent, invalid, or non-HTTPS, stop and ask for the deployment configuration to be corrected; do not silently substitute another host or edit the file.
+2. Read `deploy/android-versions.json` if present; do not edit the ledger from this skill.
+3. Ask the user for `version_name` and `version_code` if they were not supplied. Explain that the version code must first be allocated and recorded using `node deploy/version-ledger-cli.cjs --version-name X.Y.Z --version-code N` and committed before dispatch.
+4. Validate version name as numeric `major.minor.patch` (optional prerelease/build suffix accepted by the workflow), and version code as a positive integer. If invalid, report the issue and stop.
+5. Check that this exact version name/code pair already exists in the committed version ledger. If the ledger is absent or the pair is not recorded, tell the user to allocate and commit it, then stop.
+6. Confirm with the user that the required GitHub Actions repository secrets have been configured, unless the current workflow run history already provides evidence of configuration. GitHub Actions tools do not reveal whether each secret is set. Do not request or print secret values. Required names are documented in `deploy/README.md`.
+7. If configuration has not been confirmed and no prior successful run is evidence, tell the user the required secret *names* and ask them to confirm setup before dispatch. Never dispatch a workflow that will fall back to debug signing.
 
 ## 2. Trigger and monitor the workflow
 
