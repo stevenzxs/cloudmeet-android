@@ -16,7 +16,7 @@ Follow these steps in order. This skill may initiate and monitor an APK build an
 5. After approval, run `node deploy/version-ledger-cli.cjs --version-name <version_name> --version-code <version_code>`. Read the ledger again and verify exactly the proposed entry was appended and no existing entry changed. If allocation or verification fails, stop; do not commit, push, or dispatch.
 6. Confirm with the user that the required GitHub Actions repository secrets have been configured, unless the current workflow run history already provides evidence of configuration. GitHub Actions tools do not reveal whether each secret is set. Do not request or print secret values. Required names are documented in `deploy/README.md`.
 7. If configuration has not been confirmed and no prior successful run is evidence, tell the user the required secret *names* and ask them to confirm setup before proceeding. Never dispatch a workflow that will fall back to debug signing.
-8. Confirm the current branch and its configured upstream are the intended release branch and that the upstream is `stevenzxs/jm`'s `main`, matching the workflow dispatch ref. If not, stop and ask; do not change branches or rewrite history.
+8. Use the GitHub repository corresponding to this checkout's `origin` remote as the release repository; for this project the default is `https://github.com/stevenzxs/cloudmeet-android`. The release branch and workflow dispatch ref are `main`. These defaults are authoritative: do not ask the user to confirm the repository or branch. Before committing, verify the current branch is `main` and `origin` resolves to the configured release repository. If either differs, stop and report the mismatch; do not change branches, remotes, or rewrite history.
 9. Stage only `deploy/android-versions.json` and verify the staged diff contains only the proposed entry. Preserve all unrelated user changes. Commit the ledger with a scoped conventional message, then push only the current release branch to its configured upstream. If the staged diff contains unrelated changes, or commit/push fails, stop and do not dispatch.
 
 Only after the ledger commit has been pushed successfully and all release prerequisites are satisfied, proceed to workflow dispatch using the generated `version_name` and `version_code`. Never dispatch if the push failed or its result is unknown.
@@ -25,10 +25,10 @@ Only after the ledger commit has been pushed successfully and all release prereq
 
 Use GitHub Actions MCP tools only for workflow operations:
 
-1. Call `tools["github-actions"].list_workflows({ owner: "stevenzxs", repo: "jm" })` and verify `build-android.yml` is available.
-2. Call `tools["github-actions"].trigger_workflow({ owner: "stevenzxs", repo: "jm", workflow_id: "build-android.yml", ref: "main", inputs: { version_name, version_code } })` exactly once for this request.
+1. Derive `owner` and `repo` from this checkout's `origin` remote; for the default `https://github.com/stevenzxs/cloudmeet-android`, use `{ owner: "stevenzxs", repo: "cloudmeet-android" }`. Call `tools["github-actions"].list_workflows({ owner, repo })` and verify `build-android.yml` is available.
+2. Call `tools["github-actions"].trigger_workflow({ owner, repo, workflow_id: "build-android.yml", ref: "main", inputs: { version_name, version_code } })` exactly once for this request.
 3. Record the returned run ID and URL. Dispatch acceptance is not release success.
-4. Track the same run with `tools["github-actions"].get_run({ owner: "stevenzxs", repo: "jm", run_id })` until it reaches a terminal state. Continue checking while queued or in progress. Do not dispatch a second run as an automatic retry. If monitoring is unavailable, report that and stop.
+4. Track the same run with `tools["github-actions"].get_run({ owner, repo, run_id })` until it reaches a terminal state. Continue checking while queued or in progress. Do not dispatch a second run as an automatic retry. If monitoring is unavailable, report that and stop.
 
 ## 3. Report result and handoff
 
