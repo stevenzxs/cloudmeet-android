@@ -9,13 +9,17 @@ Follow these steps in order. This skill may initiate and monitor an APK build an
 
 ## 1. Check release configuration
 
-1. Read `react/features/cloudmeet/deployment.json` and inspect its `origin` before asking for release inputs. Confirm it is a valid HTTPS origin (scheme `https`, with a hostname and no unexpected path/query/fragment). Report the configured host to the user so they can catch a wrong deployment target. If the file is absent, invalid, or non-HTTPS, stop and ask for the deployment configuration to be corrected; do not silently substitute another host or edit the file.
-2. Read `deploy/android-versions.json` if present; do not edit the ledger from this skill.
-3. Ask the user for `version_name` and `version_code` if they were not supplied. Explain that the version code must first be allocated and recorded using `node deploy/version-ledger-cli.cjs --version-name X.Y.Z --version-code N` and committed before dispatch.
-4. Validate version name as numeric `major.minor.patch` (optional prerelease/build suffix accepted by the workflow), and version code as a positive integer. If invalid, report the issue and stop.
-5. Check that this exact version name/code pair already exists in the committed version ledger. If the ledger is absent or the pair is not recorded, tell the user to allocate and commit it, then stop.
+1. Read and parse `react/features/cloudmeet/deployment.json` before asking for release inputs. If the file contains a valid, populated configuration, display its parsed values to the user, then inspect `origin`: confirm it is a valid HTTPS origin (scheme `https`, with a hostname and no unexpected path/query/fragment) and report the configured host so they can catch a wrong deployment target. If the file is missing, empty, invalid JSON, or contains no usable configuration values, explain which condition applies and stop; ask the user to provide or correct the configuration. If `origin` is missing, invalid, or non-HTTPS, stop and ask for it to be corrected. Do not silently substitute another host or edit the file.
+2. Read the committed `deploy/android-versions.json` ledger. Before running the allocator, require that this tracked file exists, is non-empty valid JSON containing a non-empty array of unique `{ "versionName", "versionCode" }` records, and that every entry has a stable numeric `major.minor.patch` name and positive integer code. If absent, empty, malformed, duplicated, or containing non-stable/prerelease versions or invalid fields, explain and stop without modifying it; never let the CLI's empty-ledger behavior create an implicit baseline.
+3. Determine the next stable release from the ledger: take the greatest numeric `major.minor.patch` version and increment only its patch by 1; independently take the greatest recorded `versionCode` and increment it by 1. Never derive either value from the other. Example: `1.0.4 / 1004` → `1.0.5 / 1005` → `1.0.6 / 1006`; `1.0.110 / 1110` → `1.0.111 / 1111`. Ensure the proposed name and code are each unused; otherwise stop.
+4. Before any ledger write, commit, push, or workflow dispatch, show the proposed `version_name`, `version_code`, and exact ledger entry to be appended, then ask for explicit approval. If the user does not approve, stop without changing anything.
+5. After approval, run `node deploy/version-ledger-cli.cjs --version-name <version_name> --version-code <version_code>`. Read the ledger again and verify exactly the proposed entry was appended and no existing entry changed. If allocation or verification fails, stop; do not commit, push, or dispatch.
 6. Confirm with the user that the required GitHub Actions repository secrets have been configured, unless the current workflow run history already provides evidence of configuration. GitHub Actions tools do not reveal whether each secret is set. Do not request or print secret values. Required names are documented in `deploy/README.md`.
-7. If configuration has not been confirmed and no prior successful run is evidence, tell the user the required secret *names* and ask them to confirm setup before dispatch. Never dispatch a workflow that will fall back to debug signing.
+7. If configuration has not been confirmed and no prior successful run is evidence, tell the user the required secret *names* and ask them to confirm setup before proceeding. Never dispatch a workflow that will fall back to debug signing.
+8. Confirm the current branch and its configured upstream are the intended release branch and that the upstream is `stevenzxs/jm`'s `main`, matching the workflow dispatch ref. If not, stop and ask; do not change branches or rewrite history.
+9. Stage only `deploy/android-versions.json` and verify the staged diff contains only the proposed entry. Preserve all unrelated user changes. Commit the ledger with a scoped conventional message, then push only the current release branch to its configured upstream. If the staged diff contains unrelated changes, or commit/push fails, stop and do not dispatch.
+
+Only after the ledger commit has been pushed successfully and all release prerequisites are satisfied, proceed to workflow dispatch using the generated `version_name` and `version_code`. Never dispatch if the push failed or its result is unknown.
 
 ## 2. Trigger and monitor the workflow
 
@@ -34,7 +38,9 @@ Use GitHub Actions MCP tools only for workflow operations:
 
 ## Hard boundaries
 
-- Never modify the version ledger or allocate a version implicitly; version must already be recorded and provided.
+- Never allocate, write, commit, or push a version before showing the proposed pair and receiving explicit user approval. After approval, only append and push the single verified ledger entry.
+- Never derive versionCode from versionName or vice versa; increment each independently from its own ledger maximum.
+- Never let the allocator create a baseline from a missing or empty version ledger; validate the committed ledger before invoking it.
 - Never read, print, or copy signing secret values. Do not change tracked signing properties.
 - Never invoke SSH, upload files, install an APK, run deployment commands, or trigger a duplicate workflow.
 - Never report release success based only on dispatch acceptance; wait for a completed successful run.
