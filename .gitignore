@@ -128,3 +128,4 @@ test-results
 
 /.playwright-mcp
 *.log
+/docs/superpowers
